@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Doenca {
+  id              String   @id @default(uuid())
+  cid             String
+  nome            String
+  nomeNormalizado String
+  especialidade   String?
+  descricao       String?
+  ativo           Boolean  @default(true)
+  criadoEm        DateTime @default(now())
+  atualizadoEm    DateTime @updatedAt
+
+  fasesClinicas FaseClinica[]
+  protocolos    Protocolo[]
+  solicitacoes  Solicitacao[]
+
+  @@index([cid])
+  @@index([nomeNormalizado])
+}
+
+model FaseClinica {
+  id        String  @id @default(uuid())
+  doencaId  String
+  nome      String
+  descricao String?
+  ordem     Int?
+  ativo     Boolean @default(true)
+
+  doenca       Doenca        @relation(fields: [doencaId], references: [id])
+  protocolos   Protocolo[]
+  solicitacoes Solicitacao[]
+}
+
+model ItemMedico {
+  id              String  @id @default(uuid())
+  nome            String
+  nomeNormalizado String
+  tipo            String
+  categoria       String?
+  descricao       String?
+  ativo           Boolean @default(true)
+
+  cbhpmCodigos     CbhpmCodigo[]
+  protocoloItens   ProtocoloItem[]
+  solicitacaoItens SolicitacaoItem[]
+
+  @@index([nomeNormalizado])
+}
+
+model CbhpmCodigo {
+  id           String  @id @default(uuid())
+  itemMedicoId String
+  codigo       String
+  descricao    String
+  versao       String?
+  observacao   String?
+  ativo        Boolean @default(true)
+
+  itemMedico       ItemMedico        @relation(fields: [itemMedicoId], references: [id])
+  protocoloItens   ProtocoloItem[]
+  solicitacaoItens SolicitacaoItem[]
+
+  @@index([codigo])
+}
+
+model Protocolo {
+  id            String   @id @default(uuid())
+  doencaId      String
+  faseClinicaId String
+  nome          String
+  objetivo      String?
+  periodicidade String?
+  status        String   @default("publicado")
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  doenca       Doenca          @relation(fields: [doencaId], references: [id])
+  faseClinica  FaseClinica     @relation(fields: [faseClinicaId], references: [id])
+  itens        ProtocoloItem[]
+  solicitacoes Solicitacao[]
+}
+
+model ProtocoloItem {
+  id                  String  @id @default(uuid())
+  protocoloId         String
+  itemMedicoId        String
+  cbhpmCodigoId       String?
+  obrigatorio         Boolean @default(true)
+  frequencia          String?
+  quantidade          Int     @default(1)
+  grupo               String?
+  justificativaPadrao String?
+  observacao          String?
+  ordem               Int?
+
+  protocolo   Protocolo    @relation(fields: [protocoloId], references: [id])
+  itemMedico  ItemMedico   @relation(fields: [itemMedicoId], references: [id])
+  cbhpmCodigo CbhpmCodigo? @relation(fields: [cbhpmCodigoId], references: [id])
+}
+
+model Solicitacao {
+  id                String   @id @default(uuid())
+  nomePaciente      String
+  nomeMedico        String
+  crmMedico         String?
+  convenio          String?
+  doencaId          String
+  faseClinicaId     String
+  protocoloId       String?
+  cid               String
+  status            String   @default("rascunho")
+  observacaoClinica String?
+  criadoEm          DateTime @default(now())
+  atualizadoEm      DateTime @updatedAt
+
+  doenca      Doenca      @relation(fields: [doencaId], references: [id])
+  faseClinica FaseClinica @relation(fields: [faseClinicaId], references: [id])
+  protocolo   Protocolo?  @relation(fields: [protocoloId], references: [id])
+
+  itens      SolicitacaoItem[]
+  relatorios Relatorio[]
+  iaLogs     IaLog[]
+}
+
+model SolicitacaoItem {
+  id            String  @id @default(uuid())
+  solicitacaoId String
+  itemMedicoId  String
+  cbhpmCodigoId String?
+  nomeExame     String
+  codigoCbhpm   String?
+  quantidade    Int     @default(1)
+  justificativa String?
+  obrigatorio   Boolean @default(false)
+  selecionado   Boolean @default(true)
+  origem        String  @default("protocolo")
+
+  solicitacao Solicitacao  @relation(fields: [solicitacaoId], references: [id])
+  itemMedico  ItemMedico   @relation(fields: [itemMedicoId], references: [id])
+  cbhpmCodigo CbhpmCodigo? @relation(fields: [cbhpmCodigoId], references: [id])
+}
+
+model Relatorio {
+  id                 String   @id @default(uuid())
+  solicitacaoId      String
+  tipo               String
+  titulo             String?
+  texto              String
+  justificativaGeral String?
+  geradoPorIa        Boolean  @default(false)
+  editadoPeloMedico  Boolean  @default(false)
+  criadoEm           DateTime @default(now())
+
+  solicitacao Solicitacao @relation(fields: [solicitacaoId], references: [id])
+}
+
+model IaLog {
+  id                 String   @id @default(uuid())
+  solicitacaoId      String?
+  tipoAcao           String
+  entradaJson        Json?
+  saidaJson          Json?
+  modelo             String?
+  aprovadoPeloMedico Boolean  @default(false)
+  criadoEm           DateTime @default(now())
+
+  solicitacao Solicitacao? @relation(fields: [solicitacaoId], references: [id])
+}
